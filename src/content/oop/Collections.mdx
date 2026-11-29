@@ -1,0 +1,528 @@
+---
+title: 'Collections'
+description: 'What collections are and how to use them in Java'
+readTime: 9
+pubDate: 2026-11-25
+---
+import CollapsibleElement from '../../Components/Blog_Components/CollapsibleElement.astro';
+
+## What is a Collection?
+
+A **collection** is an object that groups multiple elements into a single unit. Every element stored in a collection is treated as an `Object`; therefore, a collection can only store **reference types**, not *primitives*.
+
+Collections represent classic data structures such as **dynamic arrays** (vectors), **linked lists**, **stacks**, **sets**, **hash tables**, and **dictionaries**.
+
+Collections are built on interfaces such as `Collection` and `Map` that define their behavior, while concrete classes implement that behavior in different ways. This shared behavior enables *polymorphic algorithms* (such as sorting and searching) to work across different collection implementations.
+
+> In order to use primitives in collections, we use their **wrapper classes** (`Integer`, `Boolean`, etc.).
+
+## Core Interfaces
+
+The Java Collections Framework is split into two main hierarchies:
+- `Collection` — models a **general group of objects**. Its main sub-interfaces are `Set`, `List`, and `Queue`.
+- `Map` — models **key-value pairs**, associating each element with a *unique key* for fast lookup. Its main sub-interface is `SortedMap`.
+
+## The `Collection` Interface
+
+The `Collection` interface extends the `Iterable` interface, which means any `Collection` can be used in an enhanced `for-each` loop. It defines the following methods:
+
+```java
+public interface Collection extends Iterable {
+    // General methods
+    int size();
+    boolean isEmpty();
+    void clear();
+    Iterator iterator();
+
+    // Element-level operations
+    boolean contains(Object element);
+    boolean add(Object element);
+    boolean remove(Object element);
+
+    // Collection-level operations
+    boolean containsAll(Collection c);
+    boolean addAll(Collection c);
+    boolean removeAll(Collection c);
+    boolean retainAll(Collection c);
+
+    // Conversion to array
+    Object[] toArray();
+}
+```
+
+## Common Characteristics
+
+All listed collections share the following common characteristics:
+- Allow `null` elements
+- Implement `Serializable` and `clone()`
+- Provide a `toString()` method
+- Have both **no-argument** and **copy constructors**
+- Are **unsynchronized** (*not thread-safe*), except for legacy classes like `Vector` and `Hashtable`
+
+## `Set`
+
+![The Set Hierarchy](../../../public/blog_photos/OOP/collections/img1.png)
+
+A `Set` represents a mathematical set — it **cannot contain duplicate elements**. It has multiple implementations:
+- `HashSet` — backed by a **hash table**. It is the *fastest implementation* and uses `hashCode()` to place elements. It offers **no guarantee** on iteration order.
+- `LinkedHashSet` — backed by a **hash table**, but it also maintains a **doubly linked list** across all elements so they stay in *insertion order*.
+- `SortedSet` — automatically keeps elements ordered, either by their *natural ordering* (`compareTo()` method) or by a custom `Comparator` provided at creation. It adds range-view methods (`subSet()`, `headSet()`, `tailSet()`), endpoint methods (`first()`, `last()`), and `comparator()`. To keep elements sorted, its main implementation (`TreeSet`) is backed by a **red-black tree**, giving it an $O(\log n)$ time complexity.
+
+> When using `HashSet` with custom objects, we must override **both** `equals()` and `hashCode()`.
+
+<CollapsibleElement summary="Using a custom class with HashSet">
+
+```java
+import java.util.HashSet;
+import java.util.Objects;
+import java.util.Set;
+
+// Custom class
+class Student {
+    private int id;
+    private String name;
+
+    public Student(int id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+
+    // Override equals() to define when two Student objects are considered "the same"
+    @Override
+    public boolean equals(Object o) {
+        // Check if comparing the exact same object reference
+        if (this == o) return true;
+        // Check if the other object is null or a different class
+        if (o == null || getClass() != o.getClass()) return false;
+
+        Student other = (Student) o;
+        // Two students are considered equal if they have the same ID
+        return this.id == other.id;
+    }
+
+    // Override hashCode() — MANDATORY when overriding equals()
+    // HashSet uses hashCode() first to find the right "bucket" in memory.
+    // If two objects are equal, they MUST produce the exact same hashCode.
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
+    // Override toString() for readable output when printing
+    @Override
+    public String toString() {
+        return "Student{id=" + id + ", name='" + name + "'}";
+    }
+}
+
+public class HashSetCustomObjectExample {
+    public static void main(String[] args) {
+        // Program to the Set interface, backed by a HashSet so implementations can be swapped easily later
+        Set<Student> students = new HashSet<>();
+
+        // Adding distinct students
+        students.add(new Student(101, "Alice"));
+        students.add(new Student(102, "Bob"));
+        students.add(new Student(103, "Charlie"));
+
+        // Attempting to add a duplicate (same ID as Alice)
+        // HashSet calls hashCode() -> finds Alice's bucket -> calls equals() -> returns true -> rejects duplicate
+        boolean added = students.add(new Student(101, "Alice Duplicate"));
+
+        System.out.println("Was the duplicate added? " + added); // false
+        System.out.println("Total students in set: " + students.size()); // 3
+
+        // Iterating over the HashSet (note: insertion order is NOT guaranteed)
+        for (Student s : students) {
+            System.out.println(s);
+        }
+    }
+}
+```
+
+</CollapsibleElement>
+
+## `List`
+
+A `List` is an **ordered, indexed sequence** of elements that *allows duplicates* and gives precise control over where each element is inserted.
+
+![The List Hierarchy](../../../public/blog_photos/OOP/collections/img2.png)
+
+It has the following implementations: `ArrayList`, `LinkedList`, `Vector`, and `Stack`.
+
+It offers the following methods:
+
+```java
+public interface List extends Collection {
+    // Positional access
+    Object get(int index);
+    Object set(int index, Object element);
+    void add(int index, Object element);
+    Object remove(int index);
+    boolean addAll(int index, Collection c);
+
+    // Searching
+    int indexOf(Object o);
+    int lastIndexOf(Object o);
+
+    // Iteration
+    ListIterator listIterator();
+    ListIterator listIterator(int index);
+
+    // Sublist extraction
+    List subList(int from, int to);
+}
+```
+
+> `Vector` and `Stack` are **legacy classes** that add unnecessary synchronization overhead. It is recommended to use `ArrayList` (instead of `Vector`) and `ArrayDeque` (instead of `Stack`).
+>
+> `subList(from, to)` returns a **view** backed by the original list. Any modification made to the sublist is reflected in the parent list, and vice versa.
+
+<CollapsibleElement summary="List example">
+
+```java
+public class ListExample {
+    public static void main(String[] args) {
+        // Program to the List interface, backed by an ArrayList implementation
+        List<String> tasks = new ArrayList<>();
+
+        // Adding elements at the end of the list
+        tasks.add("Buy groceries");
+        tasks.add("Study Java");
+        tasks.add("Go to the gym");
+        // Lists allow duplicate elements
+        tasks.add("Study Java");
+
+        // Inserting an element at a specific index (shifts existing elements to the right)
+        tasks.add(1, "Pay bills");
+
+        // Accessing an element directly by its index
+        String firstTask = tasks.get(0);
+        System.out.println("First task: " + firstTask);
+
+        // Replacing an element at a specific index
+        tasks.set(2, "Study Java Collections");
+
+        // Searching for the first and last occurrence of an element
+        System.out.println("First 'Study Java': " + tasks.indexOf("Study Java"));
+        System.out.println("Last 'Study Java': " + tasks.lastIndexOf("Study Java"));
+
+        // Removing an element by index (shifts remaining elements to the left)
+        tasks.remove(0);
+
+        // Creating a sublist view (from index 0 inclusive to 2 exclusive)
+        // Note: modifying this sublist also modifies the original 'tasks' list
+        List<String> topTasks = tasks.subList(0, 2);
+        System.out.println("Top tasks: " + topTasks);
+
+        // Iterating forward using an enhanced for-each loop
+        System.out.println("\nAll tasks:");
+        for (String task : tasks) {
+            System.out.println("- " + task);
+        }
+
+        // Using ListIterator to traverse backwards starting from the end of the list
+        System.out.println("\nTasks in reverse:");
+        ListIterator<String> it = tasks.listIterator(tasks.size());
+        while (it.hasPrevious()) {
+            System.out.println("- " + it.previous());
+        }
+    }
+}
+```
+
+</CollapsibleElement>
+
+## `Map`
+
+A `Map` stores **key-value pairs** where every key is *unique* and maps to at most one value.
+
+![The Map Hierarchy](../../../public/blog_photos/OOP/collections/img3.png)
+
+Implementations include `HashMap`, `LinkedHashMap`, `TreeMap`, and `Hashtable`.
+
+It offers the following methods:
+
+```java
+public interface Map {
+    // General methods
+    int size();
+    boolean isEmpty();
+    void clear();
+
+    // Element-level operations
+    Object put(Object key, Object value);
+    Object get(Object key);
+    Object remove(Object key);
+    boolean containsKey(Object key);
+    boolean containsValue(Object value);
+
+    // Bulk operation
+    void putAll(Map t);
+
+    // Collection views
+    Set keySet();
+    Collection values();
+    Set entrySet();
+
+    // Entry interface
+    interface Entry {
+        Object getKey();
+        Object getValue();
+        Object setValue(Object value);
+    }
+
+    // Java 8 methods
+    // Does NOT modify the map (defaultValue is not inserted).
+    default V getOrDefault(Object key, V defaultValue);
+    // Inserts the key-value pair ONLY if the key is currently absent (or mapped to null).
+    default V putIfAbsent(K key, V value);
+    // If the key is absent (or mapped to null), runs mappingFunction to compute a value, inserts it into the map (if non-null), and returns it.
+    default V computeIfAbsent(K key, Function<? super K, ? extends V> mappingFunction);
+    // If the key is absent (or mapped to null), associates it with the given value; otherwise combines the old and new values.
+    default V merge(K key, V value, BiFunction<? super V, ? super V, ? extends V> remappingFunction);
+}
+```
+
+> `Hashtable` is **outdated**; it is recommended to use `HashMap` instead.
+
+<CollapsibleElement summary="Map example">
+
+```java
+public class MapExample {
+    public static void main(String[] args) {
+        // Program to the Map interface, backed by a HashMap implementation
+        Map<String, Integer> examScores = new HashMap<>();
+
+        // Adding key-value pairs using put()
+        examScores.put("Alice", 85);
+        examScores.put("Bob", 72);
+        examScores.put("Charlie", 90);
+
+        // Keys must be unique: putting an existing key overwrites its old value
+        examScores.put("Bob", 78);
+
+        // Retrieving a value by its key (returns null if the key doesn't exist)
+        System.out.println("Alice's score: " + examScores.get("Alice"));
+
+        // Safely retrieving a value with a fallback if the key is missing
+        int davidScore = examScores.getOrDefault("David", 0);
+        System.out.println("David's score: " + davidScore);
+
+        // Checking if a key or value exists in the map
+        System.out.println("Has Charlie? " + examScores.containsKey("Charlie"));
+        System.out.println("Anyone scored 100? " + examScores.containsValue(100));
+
+        // Inserting a pair only if the key is not already present (Alice won't be overwritten)
+        examScores.putIfAbsent("Alice", 99);
+        examScores.putIfAbsent("Elena", 95);
+
+        // Updating an existing value (or inserting if absent) using merge()
+        // Adds 5 bonus points to Bob's existing score
+        examScores.merge("Bob", 5, (oldScore, bonus) -> oldScore + bonus);
+
+        // Removing an entry by its key
+        examScores.remove("Charlie");
+
+        // Viewing all keys as a Set using keySet()
+        System.out.println("\nStudents: " + examScores.keySet());
+
+        // Viewing all values as a Collection using values()
+        System.out.println("Scores: " + examScores.values());
+
+        // Standard way to iterate over both keys and values together using entrySet()
+        System.out.println("\nFinal Leaderboard:");
+        for (Map.Entry<String, Integer> entry : examScores.entrySet()) {
+            System.out.println(entry.getKey() + " -> " + entry.getValue());
+        }
+
+        // Practical example of computeIfAbsent() for grouping values into lists
+        Map<String, List<String>> studentCourses = new HashMap<>();
+
+        // Creates a new ArrayList only the first time "Alice" is seen, then adds the course
+        studentCourses.computeIfAbsent("Alice", k -> new ArrayList<>()).add("OOP");
+        studentCourses.computeIfAbsent("Alice", k -> new ArrayList<>()).add("Databases");
+        studentCourses.computeIfAbsent("Bob", k -> new ArrayList<>()).add("OOP");
+
+        System.out.println("\nCourse enrollments: " + studentCourses);
+    }
+}
+```
+
+</CollapsibleElement>
+
+## Polymorphic Algorithms
+
+The `Collections` utility class defines **algorithms** that can be used across different collection implementations to search, sort, and manipulate elements.
+
+They share the following common characteristics:
+- They are **static methods** (*class methods*).
+- They accept a single collection argument, following the call structure `Collections.algorithm(collection, [args])`.
+- The majority of them operate on `List` implementations.
+
+Examples of such algorithms include: `sort`, `shuffle`, `binarySearch`, `reverse`, `fill`, `copy`, `min`, `max`, `swap`, `enumeration`, `unmodifiable<CollectionType>`, and `synchronized<CollectionType>`.
+
+### `sort`
+
+Sorts a **mutable `List`** in $O(n \log n)$ time using *TimSort*. By default, it uses the elements' *natural ordering* (`Comparable`), or you can pass a custom `Comparator` as a second argument.
+
+```java
+List<Integer> nums = new ArrayList<>(List.of(40, 10, 30, 20));
+Collections.sort(nums); // Natural ascending order -> [10, 20, 30, 40]
+Collections.sort(nums, Comparator.reverseOrder()); // Custom order -> [40, 30, 20, 10]
+```
+
+### `binarySearch`
+
+Finds an element's index in $O(\log n)$ time on random-access lists like `ArrayList`. The list **must be sorted** first; otherwise, the result is undefined. If the key is missing, it returns `-(insertionPoint) - 1`.
+
+```java
+List<Integer> nums = new ArrayList<>(List.of(10, 20, 30, 40));
+Collections.sort(nums); // Required before calling binarySearch
+int idx = Collections.binarySearch(nums, 30);     // Returns 2
+int missing = Collections.binarySearch(nums, 25); // Returns -3
+```
+
+### `unmodifiable<CollectionType>`
+
+Methods like `unmodifiableList`, `unmodifiableSet`, and `unmodifiableMap` return a **read-only view** of an existing collection. Any write attempt throws an `UnsupportedOperationException`, though changes made directly to the original backing collection will still show up in the view.
+
+```java
+List<String> original = new ArrayList<>(List.of("Java", "OOP"));
+List<String> readOnly = Collections.unmodifiableList(original);
+System.out.println(readOnly.get(0)); // Works: "Java"
+readOnly.add("C++"); // Throws UnsupportedOperationException
+```
+
+### `synchronized<CollectionType>`
+
+Methods like `synchronizedList`, `synchronizedSet`, and `synchronizedMap` wrap a collection with locks so individual operations are **thread-safe**. You still must manually synchronize the collection when iterating over it (for high concurrency, modern code prefers `java.util.concurrent` classes like `ConcurrentHashMap` or `CopyOnWriteArrayList`).
+
+```java
+List<String> syncList = Collections.synchronizedList(new ArrayList<>());
+syncList.add("Thread-safe write");
+synchronized (syncList) { // Required when iterating
+    for (String s : syncList) System.out.println(s);
+}
+```
+
+## Generics
+
+**Generics** allow you to specify the exact data type a collection holds (`CollectionType<DataType>`), giving you **compile-time type checking** instead of runtime `ClassCastException` errors.
+
+They are instantiated using the **diamond operator** (`<>`), following this structure: `CollectionType<ElementType> name = new CollectionType<>();`.
+
+```java
+// The diamond operator infers <String, List<Integer>> automatically
+Map<String, List<Integer>> modernMap = new HashMap<>();
+
+// var infers the left side, so you MUST specify the type on the right
+var inferredMap = new HashMap<String, List<Integer>>();
+```
+
+### Raw Types vs. `List<Object>` and `List<?>`
+
+Because Java kept backward compatibility with pre-Java 1.5 code (where collections held untyped `Object` elements), **raw types** like `ArrayList list = new ArrayList()` still compile today. Mixing raw types with generic collections causes **heap pollution** — a sneaky bug where an invalid type slips into a typed list and crashes much later with a `ClassCastException`.
+
+```java
+List<String> names = new ArrayList<>();
+List rawList = names; // Compiles with a warning (raw type bypasses generics)
+rawList.add(42);      // Succeeds at runtime! An Integer is now inside List<String>
+
+String s = names.get(0); // CRASH: ClassCastException at runtime!
+```
+
+When you intentionally need a flexible collection, choose between `List<Object>` and `List<?>` instead of a raw `List`.
+
+## Generic Quirks & Traps in the Collections API
+
+Several standard methods in `Collection`, `List`, and `Map` behave in surprising ways because of generics and **type erasure**:
+
+### Why `contains()`, `remove()`, and `Map.get()` take `Object` instead of `E` or `K`
+
+Look at the signatures in Java: `boolean contains(Object o)`, `boolean remove(Object o)`, and `V get(Object key)`. They deliberately accept `Object`, not the generic type `E` or `K`. This preserves backward compatibility and allows looking up a value using a supertype reference, but it means the compiler **won't warn you if you pass the wrong type**:
+
+```java
+Map<String, Integer> ages = new HashMap<>();
+ages.put("Alice", 22);
+
+// Compiles with NO error even though the keys are Strings! Simply returns null.
+Integer result = ages.get(123);
+```
+
+### The `List<Integer>` `remove()` Overload Trap
+
+Because generics require `Integer` instead of `int`, `List<Integer>` has two overloaded `remove` methods: `remove(int index)` and `remove(Object o)`. Passing a primitive `int` always picks the *index* version:
+
+```java
+List<Integer> nums = new ArrayList<>(List.of(10, 20, 30));
+nums.remove(1);                   // Removes element at INDEX 1 (20), NOT value 1!
+nums.remove(Integer.valueOf(10)); // Removes the VALUE 10
+```
+
+### Why `toArray()` returns `Object[]`
+
+The parameterless `toArray()` method on `Collection` returns `Object[]` because **type erasure** prevents the collection from knowing `E` at runtime to instantiate `new E[]`. To get a properly typed array, pass an empty array of the desired type (or a constructor reference in Java 11+):
+
+```java
+List<String> words = List.of("Java", "Generics");
+
+Object[] rawArr = words.toArray();                    // Returns Object[]
+String[] strArr = words.toArray(new String[0]);       // Returns String[]
+String[] strArr11 = words.toArray(String[]::new);     // Java 11+ alternative
+```
+
+---
+
+## How the Collections Framework Uses Generics Under the Hood
+
+Once you understand **wildcards** and **type inference**, the signatures of standard JDK collection methods make much more sense:
+
+- **Bulk operations & copy constructors use `? extends E`:** Methods like `List.addAll(Collection<? extends E> c)` and constructors like `new ArrayList<>(Collection<? extends E> c)` let you build a `List<Number>` directly from a `Set<Integer>` or `List<Double>`.
+- **Comparators use `? super T`:** `Collections.sort(List<T> list, Comparator<? super T> c)` lets you sort a `List<Student>` using a general `Comparator<Person>` (since every `Student` is a `Person`).
+- **Type inference & explicit type witnesses on `Collections` methods:** Factory methods like `Collections.emptyList()` infer their type from the variable they are assigned to. If the compiler cannot infer it from context (such as inside a complex method argument), you supply an **explicit type witness** before the method name:
+
+```java
+// Target type inference: Java infers List<String> from the left side
+List<String> empty1 = Collections.emptyList();
+
+// Explicit type witness: manually tells the compiler T is String
+var empty2 = Collections.<String>emptyList();
+```
+
+## Iterators & Enumerations
+
+**Iterators** allow sequential traversal of any collection, regardless of whether it is indexed or not.
+
+`Enumeration` (*Legacy*) — allows **read-only** traversal and is used by legacy classes like `Vector`.
+
+```java
+// Traversing the elements of a Vector
+Enumeration e = v.elements();
+while (e.hasMoreElements()) {
+    System.out.println(e.nextElement());
+}
+
+// Or, using a more concise for-loop
+for (Enumeration e = v.elements(); e.hasMoreElements(); ) {
+    System.out.println(e.nextElement());
+}
+```
+
+`Iterator` (*Preferred*) — adds `remove()` to **safely delete** elements while iterating.
+
+```java
+// Traversing a collection and deleting null elements
+for (Iterator it = v.iterator(); it.hasNext(); ) {
+    Object obj = it.next();
+    if (obj == null) it.remove();
+}
+
+// Traversing a list and replacing null elements with 0
+for (ListIterator it = v.listIterator(); it.hasNext(); ) {
+    Object obj = it.next();
+    if (obj == null) it.set(0);
+}
+```
+
+> There is also `ListIterator` — for `List` implementations only. It supports **bidirectional traversal** (`hasPrevious()`, `previous()`) and **in-place modification** (`add()`, `set()`, `remove()`).
