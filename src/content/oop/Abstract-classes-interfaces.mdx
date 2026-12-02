@@ -127,7 +127,7 @@ Abstract methods are implicitly `public` in an interface, even if the `public` k
 
 Since **Java 8** and **Java 9**, interfaces can also contain methods with complete code bodies:
 
-- **`default` methods (Java 8):** Introduced so new methods can be added to interfaces without breaking existing classes that already implement them. Implementing classes automatically inherit `default` methods (declared with the `default` keyword) and can optionally override them.
+- **`default` methods (Java 8):** Introduced new methods that can be added to interfaces without breaking the existing classes that already implement them. Implementing classes automatically inherit `default` methods (declared with the `default` keyword) and can optionally override them.
 - **`static` methods (Java 8):** Not inherited by implementing classes; they must be invoked directly using the interface name (e.g., `InterfaceName.staticMethod()`).
 - **`private` methods (Java 9):** Internal helper methods called by other methods inside the interface, such as `default` methods. They cannot be accessed or overridden by implementing classes.
 
@@ -204,7 +204,7 @@ In Java, a class can only inherit directly from a *single* base class using the 
 
 Because the hierarchy of interfaces is completely independent of the hierarchy of the classes that implement them, interfaces allow you to define similarities between unrelated classes and require classes to respect multiple contracts simultaneously.
 
-Extending an abstract class forces a direct hierarchical relationship between classes, whereas implementing an interface only specifies the requirement to provide certain methods. Without interfaces, you could not force a class that already extends a superclass to conform to additional protocols.
+Extending an abstract class forces a direct hierarchical relationship between classes, whereas implementing an interface only specifies the requirement to provide certain methods. Without interfaces, you could not force a class that already extends a superclass to confirm to additional protocols.
 
 Java supports **multiple inheritance** through interfaces at two levels:
 

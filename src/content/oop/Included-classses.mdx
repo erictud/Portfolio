@@ -1,0 +1,375 @@
+---
+title: 'Nested classes'
+description: "What?"
+readTime: 6
+pubDate: 2026-30-11
+---
+import CollapsibleElement from '../../Components/Blog_Components/CollapsibleElement.astro';
+
+## What are nested classes?
+
+**Nested classes** are classes defined inside another class. They allow you to logically group tightly related classes together and strictly control visibility between them.
+
+An inner class acts like a member of its enclosing class, having full access to all members of the outer class—even the `private` ones.
+
+The JVM generates a separate `.class` file for every nested class, formatted as `OuterClass$InnerClass.class`, which cannot be executed directly.
+
+```java
+class WrapperClass {
+    class NestedClass1 {
+        // Access to all the members from the wrapper class
+    }
+
+    void method() {
+        class NestedClass2 {
+            // Access to all the members from the wrapper class and the final vars of the method
+        }
+    }   
+}
+```
+
+### Nested vs. Inner classes
+
+**Nested classes** is the umbrella term for any class inside another class, meaning that it includes both *inner classes* (non-static) and *static nested classes*.
+
+**Inner classes** refer specifically to *non-static* variants (member, local, and anonymous).
+
+### Access modifiers
+
+Top-level outer classes can only be `public` or *package-private*. Meanwhile, all nested classes can use `abstract` and `final`, while other modifiers are restricted depending on the type of nested class.
+
+### Primary use cases 
+
+- Creating a **helper class** that has no use outside the enclosing class.
+- Returning an **interface reference** while completely hiding its implementation.
+- Implementing **multiple-class inheritance**—each nested class can extend a different class while still accessing the outer class.
+
+
+## Regular inner classes
+
+A **regular inner class** (or *member inner class*) is declared directly inside the body of an outer class, at the same level as fields and methods.
+
+It cannot exist on its own because it belongs to an **instance** of the outer class.
+
+It can be declared `public`, `protected`, `private`, or *package-private*, as well as `abstract` or `final`.
+
+**Example:**
+
+```java
+class BankAccount {
+    private double balance = 1000.0;
+
+    // Normal member inner class: visible outside BankAccount
+    public class AuditLog {
+        private String label;
+
+        public AuditLog(String label) {
+            this.label = label;
+        }
+
+        public String getSummary() {
+            // Full access to private fields of the outer class
+            return label + ": balance = " + balance;
+        }
+    }
+
+    public AuditLog createLog(String label) {
+        return new AuditLog(label);
+    }
+}
+
+public class Demo {
+    public static void main(String[] args) {
+        BankAccount account = new BankAccount();
+
+        // Way 1: Obtained via an outer class method
+        BankAccount.AuditLog log1 = account.createLog("Monthly Check");
+
+        // Way 2: Instantiated directly from outside using an outer instance
+        BankAccount.AuditLog log2 = account.new AuditLog("Manual Audit");
+
+        System.out.println(log1.getSummary());
+        System.out.println(log2.getSummary());
+    }
+}
+```
+
+### Referencing
+
+- **Inside the inner class:** Access the outer class instance using `OuterClass.this`.
+- **Outside the outer class:** Reference the inner class type as `OuterClass.InnerClass`.
+
+### Instantiation
+
+You can instantiate a regular inner class in two ways:
+- Via a **factory method** defined in the outer class: `Outer.Inner in1 = out.getInnerInstance();`
+- Directly using an **existing outer object** with the `.new` syntax: `Outer.Inner in2 = out.new Inner(10);`
+
+### Hiding implementations (`private` inner class)
+
+Marking an inner class as `private` allows outside code to use the inner class's behavior without ever letting it see, name, instantiate, or cast the actual class behind that object.
+
+This gives you two major design advantages:
+1. **Total encapsulation:** Callers can only invoke methods declared in the exposed interface.
+2. **Safe refactoring:** You can rename, rewrite, or replace parts of the inner class without breaking a single line of external code that depends on the interface.
+
+Marking a member inner class `private` completely seals it inside the enclosing class—external code cannot create instances of it, cannot declare variables of its type, and cannot even cast an `Object` reference back to that inner class.
+
+To make it useful to the outside world, it is paired with a **visible interface**: the outer class instantiates the `private` inner class internally and returns it *upcast* to that interface. 
+
+**Example:**
+
+```java
+// Public contract defining ONLY what callers are allowed to do
+interface ReadableLog {
+    String getSummary();
+}
+
+class SecureBankAccount {
+    private double balance = 1000.0;
+
+    // Private inner class completely invisible outside SecureBankAccount
+    private class SecretAuditLog implements ReadableLog {
+        private String label;
+
+        public SecretAuditLog(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String getSummary() {
+            // Still accesses private members of SecureBankAccount
+            return label + ": balance = " + balance;
+        }
+
+        // Internal helper method: unreachable from outside
+        public void internalDebug() {
+            System.out.println("Internal balance verification");
+        }
+    }
+
+    // Upcast the private inner instance to the public interface
+    public ReadableLog getAuditLog(String label) {
+        return new SecretAuditLog(label);
+    }
+}
+
+public class PrivateInnerDemo {
+    public static void main(String[] args) {
+        SecureBankAccount account = new SecureBankAccount();
+
+        // COMPILE ERRORS - SecretAuditLog is private and cannot be named here:
+        // SecureBankAccount.SecretAuditLog log1 = account.getAuditLog("Check");
+        // SecureBankAccount.SecretAuditLog log2 = account.new SecretAuditLog("Check");
+
+        // COMPILE ERROR - downcasting from Object also fails:
+        // Object raw = account.getAuditLog("Check");
+        // ((SecureBankAccount.SecretAuditLog) raw).getSummary();
+
+        // CORRECT - caller interacts strictly through the ReadableLog interface:
+        ReadableLog log = account.getAuditLog("Monthly Check");
+        System.out.println(log.getSummary());
+
+        // COMPILE ERROR - internalDebug() is not exposed by ReadableLog:
+        // log.internalDebug();
+    }
+}
+```
+
+## Method-local and block-local inner classes
+
+A **local inner class** is declared inside the body of a method or inside a code block, such as an `if` statement. The class is always compiled into a `.class` file, regardless of whether the `if` condition evaluates to true at runtime.
+
+**Example:**
+
+```java
+class PriceCalculator {
+    private double taxRate = 0.19; // Outer class field
+
+    public void printReceipt(double basePrice) {
+        final String currency = "RON"; // Must be final (or effectively final)
+
+        if (basePrice > 0) {
+            // Block-local inner class: visible ONLY inside this if block
+            class Formatter {
+                void showTotal() {
+                    double total = basePrice * (1 + taxRate);
+                    System.out.println("Total: " + total + " " + currency);
+                }
+            }
+
+            Formatter fmt = new Formatter();
+            fmt.showTotal();
+        }
+        // Formatter cannot be used here — out of scope
+    }
+}
+```
+
+Its visibility is strictly limited to the method or block where it is defined. External code can only interact with an instance of it if it implements a visible interface or extends a visible superclass and is returned via that supertype.
+
+<CollapsibleElement summary="Exposing a block inner class through an interface">
+```java
+// Public contract visible to external callers
+interface Discount {
+    double apply(double price);
+}
+
+class Store {
+    public Discount getDiscount(boolean isVip) {
+        final double rate = isVip ? 0.20 : 0.05;
+
+        if (rate > 0) {
+            // Block-local inner class implementing the visible interface
+            class SeasonalDiscount implements Discount {
+                @Override
+                public double apply(double price) {
+                    return price * (1 - rate);
+                }
+            }
+
+            // Returned upcast to Discount, even though SeasonalDiscount leaves scope
+            return new SeasonalDiscount();
+        }
+        return null;
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        Store store = new Store();
+
+        // Caller uses the Discount interface — SeasonalDiscount is completely hidden
+        Discount d = store.getDiscount(true);
+        System.out.println("Final price: " + d.apply(200)); // Outputs: 160.0
+    }
+}
+```
+</CollapsibleElement>
+
+It has access to all members of the outer class, but it can only access local variables or parameters of its enclosing method if they are declared `final` (or *effectively final*). This is because the inner class instance lives on the **heap**, whereas local variables and parameters live on the **stack**. At runtime, the JVM copies all `final` variables into hidden fields inside the inner class.
+
+### Modifiers
+
+You cannot apply `public`, `protected`, or `private` to local inner classes. Only `abstract` or `final` are permitted.
+
+## Anonymous inner classes
+
+An **anonymous inner class** is a nameless local inner class declared and instantiated in a single expression, used when you only need a single, one-off object. They are usually passed directly as method arguments.
+
+The standard syntax is `new InterfaceOrClass() { /* methods */ }`. An anonymous class can **either implement a single interface or extend a single superclass** (never both).
+
+Additionally, it cannot have any explicit constructors because it has no name and is used only once. The workaround is using **instance initializer blocks** (`{ ... }`), which are executed upon instantiation.
+
+They are compiled into numbered files like `List$1.class`, `List$2.class`, etc.
+
+**Examples:**
+
+<CollapsibleElement summary="Implementing an interface">
+```java
+interface Notifier {
+    void send(String message);
+}
+
+public class InterfaceDemo {
+    public static void main(String[] args) {
+        final String prefix = "[ALERT] ";
+
+        // Declares and instantiates an anonymous class implementing Notifier
+        Notifier emailNotifier = new Notifier() {
+            @Override
+            public void send(String message) {
+                System.out.println(prefix + "Email sent: " + message);
+            }
+        };
+
+        emailNotifier.send("Disk space is low.");
+    }
+}
+```
+</CollapsibleElement>
+
+<CollapsibleElement summary="Extending a class">
+```java
+class Person {
+    protected String name;
+
+    public Person(String name) {
+        this.name = name;
+    }
+
+    public void greet() {
+        System.out.println("Hello, I am " + name);
+    }
+}
+
+public class ClassDemo {
+    public static void main(String[] args) {
+        // Anonymous subclass of Person, calling Person(String name)
+        Person vip = new Person("Mihai") {
+            @Override
+            public void greet() {
+                System.out.println("Welcome! Special guest: " + name);
+            }
+        };
+
+        vip.greet(); // Outputs: Welcome! Special guest: Mihai
+    }
+}
+```
+</CollapsibleElement>
+
+## Static nested classes
+
+A **static nested class** is declared inside an outer class with the `static` keyword. Unlike non-static inner classes, it does not hold a reference to any instance of the outer class, meaning it cannot directly access non-static fields or methods of the outer class.
+
+The correct syntax to instantiate it is: `Outer.StaticNested st = new Outer.StaticNested();`—no instance of the outer class is required.
+
+> **Best Practice:** Declare any nested class that doesn't require access to the outer instance's non-static members as `static`. This avoids allocating an invisible `Outer.this` pointer in every nested instance, saving memory and preventing accidental memory leaks.
+
+**Example:**
+
+```java
+class Server {
+    private static String defaultHost = "localhost"; // Static outer field
+    private int activeConnections = 5;               // Non-static (instance) outer field
+
+    // Static nested class
+    public static class Config {
+        private int port;
+
+        public Config(int port) {
+            this.port = port;
+        }
+
+        public void printSettings() {
+            // OK: Can access static members of the outer class (including private ones)
+            System.out.println("Host: " + defaultHost + ", Port: " + port);
+
+            // COMPILE ERROR: Cannot directly access a non-static field of Server
+            // System.out.println(activeConnections);
+        }
+
+        // Workaround: Pass an explicit Server instance if you need its instance fields
+        public void inspect(Server server) {
+            System.out.println("Active connections: " + server.activeConnections);
+        }
+    }
+}
+
+public class StaticNestedDemo {
+    public static void main(String[] args) {
+        // CORRECT: Instantiated without needing a Server object
+        Server.Config cfg = new Server.Config(8080);
+        cfg.printSettings(); // Host: localhost, Port: 8080
+
+        // INCORRECT (COMPILE ERROR): Cannot use outerInstance.new for a static nested class
+        // Server srv = new Server();
+        // Server.Config badCfg = srv.new Config(8080);
+
+        // Using an explicit outer object works fine
+        Server srv = new Server();
+        cfg.inspect(srv); // Active connections: 5
+    }
+}
+```
