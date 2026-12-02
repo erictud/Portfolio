@@ -1,0 +1,365 @@
+---
+title: 'Working with files in Java'
+description: "How to open, read, write, close files in Java"
+readTime: 4
+pubDate: 2026-12-01
+---
+
+import CollapsibleElement from '../../Components/Blog_Components/CollapsibleElement.astro';
+
+## `File` class
+
+A `File` object is an *in-memory representation* of a pathname that can point to a single file, a directory, or a path that doesn't exist yet on disk. Its role is to abstract OS differences in file path and naming conventions, and it is found in `java.io.File`. You **cannot read or write** file contents directly using a `File` object.
+
+### Constructing paths
+
+Instead of using OS-specific separators like `\\` (which works only on Windows), we can use the **multi-argument constructor** or `File.separator`, which automatically detects the host OS separator.
+
+```java
+File f1 = new File("data/report.txt");          // Relative path (forward slash works on Windows too)
+File dir = new File("C:" + File.separator + "projects");
+File f2 = new File(dir, "notes.txt");           // Cleanest way to combine parent folder + child name
+```
+
+### Inspection & Metadata methods
+
+- `boolean exists()` - checks whether a file or directory exists on disk
+- `boolean isFile()` - returns `true` **only** if it exists and is a *regular file*
+- `boolean isDirectory()` - works like `isFile()`, returning `true` **only** if it exists and is a *directory*
+- `boolean canRead()` / `boolean canWrite()` - checks whether the Java process has OS permissions to read or modify the file/directory
+- `long length()` - returns the size of the file in **bytes**, or an *OS-dependent* value for a directory
+- `long lastModified()` - returns the last modification timestamp as milliseconds since the *UNIX epoch*, or `0L` if the file doesn't exist or an error occurs
+- `String getName()` - *pure* `String` operation that returns the last segment of the path
+- `String getParent()` - returns everything before the last segment, or `null` if no parent was specified
+- `String getAbsolutePath()` - returns the full path starting from the root
+
+### Creation & Modification methods
+
+- `boolean createNewFile() throws IOException` - creates a `0`-byte file on disk **only** if no file exists at that path (*does not overwrite*)
+- `boolean mkdir()` - creates a **single** directory
+- `boolean mkdirs()` - creates the target directory **and** every missing parent directory along the path
+- `boolean renameTo(File dest)` - renames the entry in place or moves it to a different directory `dest`. Because `File` objects are **immutable**, the original object still stores the old path
+- `boolean delete()` - **permanently** deletes the file or *empty* directory (*it does not go to the Recycle Bin*)
+
+### Directory listing methods
+
+- `String[] list()` - returns an array containing only the **names** of direct entries inside (*not* the full paths). It is overloaded by `list(FilenameFilter filter)`
+- `File[] listFiles()` - returns an array of `File` objects for each entry. It is overloaded by `listFiles(FilenameFilter filter)` and `listFiles(FileFilter filter)`
+
+<CollapsibleElement summary="Working with a File object">
+```java
+import java.io.File;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Arrays;
+
+public class FileMethodsDemo {
+    public static void main(String[] args) throws IOException {
+        // 1. Creation: create nested folders + a new file inside them
+        File folder = new File("demo_workspace/reports");
+        boolean dirsCreated = folder.mkdirs(); // Creates both demo_workspace and reports
+        System.out.println("Folders created: " + dirsCreated);
+
+        File report = new File(folder, "draft.txt");
+        if (report.createNewFile()) {
+            System.out.println("Created empty file: " + report.getName());
+        }
+
+        // 2. Inspection & Metadata
+        System.out.println("Exists:        " + report.exists());
+        System.out.println("Is file:       " + report.isFile());
+        System.out.println("Is directory:  " + report.isDirectory());
+        System.out.println("Readable:      " + report.canRead());
+        System.out.println("Writable:      " + report.canWrite());
+        System.out.println("Size (bytes):  " + report.length());
+        System.out.println("Last modified: " + Instant.ofEpochMilli(report.lastModified()));
+        System.out.println("Parent:        " + report.getParent());
+        System.out.println("Absolute path: " + report.getAbsolutePath());
+
+        // 3. Modification: rename draft.txt -> final_report.txt
+        File renamed = new File(folder, "final_report.txt");
+        if (report.renameTo(renamed)) {
+            System.out.println("Renamed to: " + renamed.getName());
+            // Note: 'report' still points to draft.txt (which no longer exists!)
+            System.out.println("Old File exists? " + report.exists()); // false
+        }
+
+        // 4. Directory Listing (always check for null!)
+        File[] entries = folder.listFiles();
+        if (entries != null) {
+            Arrays.sort(entries);
+            for (File entry : entries) {
+                System.out.println("Found: " + entry.getName() + " (" + entry.length() + " bytes)");
+            }
+        }
+
+        // 5. Deletion: must delete files inside before deleting the folder
+        System.out.println("Try deleting non-empty folder: " + folder.delete()); // false!
+        System.out.println("Delete file first:             " + renamed.delete()); // true
+        System.out.println("Now delete empty folder:       " + folder.delete());  // true
+        new File("demo_workspace").delete();                                      // true
+    }
+}
+```
+</CollapsibleElement>
+
+## `FilenameFilter`
+
+`FilenameFilter` is a *functional interface* in `java.io` with a single abstract method: `boolean accept(File dir, String name)`.
+
+When calling `directory.list(myFilter)` or `directory.listFiles(myFilter)`:
+1. Java reads every entry from `directory`.
+2. For each entry, it invokes `accept(directory, entryName)`.
+3. If it returns `true`, the entry is **added** to the returned array; otherwise, it is *skipped*.
+
+**Example:**
+```java
+import java.io.File;
+import java.io.FileFilter;
+import java.io.FilenameFilter;
+
+public class FilterExamples {
+    public static void main(String[] args) {
+        File dir = new File(".");
+
+        // 1. FilenameFilter: filter by extension (case-insensitive)
+        String[] textFiles = dir.list(new FilenameFilter() {
+            @Override
+            public boolean accept(File currentDir, String name) {
+                return name.toLowerCase().endsWith(".txt");
+            }
+        });
+
+        // 2. FileFilter: find files larger than 10 KB (excluding directories)
+        File[] largeFiles = dir.listFiles(new FileFilter() {
+            @Override
+            public boolean accept(File f) {
+                return f.isFile() && f.length() > 10_240;
+            }
+        });
+    }
+}
+```
+
+## `Scanner`
+
+`Scanner` is a **text parser** class included in `java.util` used to read and parse input. It accepts **4 main sources**:
+
+```java
+Scanner sc = new Scanner(System.in);                 // Keyboard
+Scanner sc = new Scanner(new File("name.txt"));      // File object, throws FileNotFoundException
+Scanner sc = new Scanner(Path.of("/data/etc"));      // Path object, throws IOException
+Scanner sc = new Scanner("String");                  // String
+```
+
+It breaks text into **tokens** using a *delimiter pattern* (a regular expression) that defaults to **whitespace** and can be customized with `useDelimiter(String regex)`.
+
+Every reading method (`nextX()`) has a matching *lookahead check* (`hasNextX()`) that returns `true` or `false` without consuming the input. **Always** use `hasNextX()` in `while` loops so your program never crashes at the end of a file.
+
+| Read Method | Safe Check Method | What It Reads |
+| :--- | :--- | :--- |
+| `next()` | `hasNext()` | Next single token/word (stops at whitespace) |
+| `nextLine()` | `hasNextLine()` | Rest of the current line (spaces included, consumes `\n`) |
+| `nextInt()` | `hasNextInt()` | 32-bit `int` |
+| `nextLong()` | `hasNextLong()` | 64-bit `long` |
+| `nextDouble()` | `hasNextDouble()` | 64-bit `double` |
+| `nextFloat()` | `hasNextFloat()` | 32-bit `float` |
+| `nextShort()` | `hasNextShort()` | 16-bit `short` |
+| `nextByte()` | `hasNextByte()` | 8-bit `byte` |
+| `nextBoolean()` | `hasNextBoolean()` | `"true"` or `"false"` (*case-insensitive*) |
+| `nextBigInteger()` / `nextBigDecimal()` | `hasNextBigInteger()` / `hasNextBigDecimal()` | Arbitrary-precision integers/decimals |
+
+<CollapsibleElement summary="Working with Scanner">
+```java
+public class ScannerDemo {
+
+    public static void main(String[] args) {
+        // 1. KEYBOARD INPUT (System.in)
+        // Lock Locale.US so decimals with a dot (e.g., 9.5) always work
+        Scanner console = new Scanner(System.in);
+        console.useLocale(Locale.US);
+
+        System.out.print("Enter student full name: ");
+        String fullName = console.nextLine();
+
+        System.out.print("Enter student age: ");
+        while (!console.hasNextInt()) {
+            System.out.print("Invalid integer. Try again: ");
+            console.next(); // Discard bad token
+        }
+        int age = console.nextInt();
+        console.nextLine(); // Clear leftover '\n' after nextInt()
+
+        System.out.print("Enter student GPA (e.g. 9.25): ");
+        while (!console.hasNextDouble()) {
+            System.out.print("Invalid number. Try again: ");
+            console.next(); // Discard bad token
+        }
+        double gpa = console.nextDouble();
+        console.nextLine(); // Clear leftover '\n' after nextDouble()
+
+        // 2. SAVE DATA TO A FILE
+        File dataFile = new File("students_demo.csv");
+        try (PrintWriter out = new PrintWriter(new FileWriter(dataFile, true))) {
+            out.printf(Locale.US, "%s,%d,%.2f%n", fullName, age, gpa);
+            System.out.println("\nSaved record to " + dataFile.getAbsolutePath());
+        } catch (IOException e) {
+            System.out.println("Write error: " + e.getMessage());
+            return;
+        }
+
+        // 3. READ FILE LINE-BY-LINE & PARSE EACH LINE WITH A STRING SCANNER
+        System.out.println("\n--- All Saved Students ---");
+        try (Scanner fileScanner = new Scanner(dataFile)) {
+            int count = 0;
+            double totalGpa = 0.0;
+
+            while (fileScanner.hasNextLine()) {
+                String line = fileScanner.nextLine().trim();
+                if (line.isEmpty()) continue;
+
+                // Inner Scanner parses one CSV line using a comma delimiter
+                try (Scanner lineScanner = new Scanner(line)) {
+                    lineScanner.useLocale(Locale.US);
+                    lineScanner.useDelimiter("\\s*,\\s*"); // Splits on ',' and ignores surrounding spaces
+
+                    String savedName = lineScanner.next();
+                    int savedAge = lineScanner.nextInt();
+                    double savedGpa = lineScanner.nextDouble();
+
+                    count++;
+                    totalGpa += savedGpa;
+                    System.out.printf("%d. %-20s | Age: %d | GPA: %.2f%n",
+                            count, savedName, savedAge, savedGpa);
+                }
+            }
+
+            if (count > 0) {
+                System.out.printf("Average GPA: %.2f%n", totalGpa / count);
+            }
+        } catch (IOException e) {
+            System.out.println("Read error: " + e.getMessage());
+        }
+
+        // Close System.in scanner only once, at the very end of the program
+        console.close();
+    }
+}
+```
+</CollapsibleElement>
+
+## `RandomAccessFile`
+
+`RandomAccessFile` allows **direct (non-sequential) access** to a file's contents, supporting both reading and writing on the same file at any byte offset. It is located in `java.io.RandomAccessFile`.
+
+It can be created in two ways—using either a pathname `String` or a `File` object—with a `mode` string that specifies the allowed operations:
+
+```java
+new RandomAccessFile(String pathname, String mode);
+new RandomAccessFile(File file, String mode);
+```
+
+The `mode` parameter controls which operations are permitted and how writes are flushed to disk:
+
+| Mode | Capabilities | If File Does Not Exist | Disk Sync Behavior |
+| :--- | :--- | :--- | :--- |
+| `"r"` | **Read-only** (any `write` throws `IOException`) | Throws `FileNotFoundException` | *N/A* |
+| `"rw"` | **Read and write** | Automatically creates a new empty file | OS buffers writes normally (*fastest*) |
+| `"rws"` | **Read and write** | Automatically creates a new empty file | Synchronously flushes every update to both **content and metadata** to disk |
+| `"rwd"` | **Read and write** | Automatically creates a new empty file | Synchronously flushes every update to **content** (*not metadata*) to disk |
+
+### File Pointer (*cursor*)
+
+When the file opens, the **file pointer** starts at offset `0`. Every read or write automatically advances it by the exact number of bytes used.
+
+We can manually move or inspect the file pointer with these methods:
+
+- `void seek(long pos)` - moves the pointer directly to byte offset `pos`
+- `long getFilePointer()` - returns the current position of the cursor
+- `long length()` - returns the current total size of the file in **bytes**
+- `void setLength(long newLength)` - resizes (*truncates* or *extends*) the file
+- `int skipBytes(int n)` - attempts to move the pointer forward by `n` bytes relative to the current position
+
+### Reading and Writing data
+
+It implements typed methods for every primitive and `String` (`readX()` / `writeX()`), with numeric values stored in *big-endian* binary format.
+
+| Data Type | Write Method | Read Method | Exact Size in Bytes |
+| :--- | :--- | :--- | :--- |
+| `boolean` | `writeBoolean(boolean)` | `readBoolean()` | 1 byte (`0` = `false`, non-zero = `true`) |
+| `byte` | `writeByte(int)` | `readByte()` / `readUnsignedByte()` | 1 byte |
+| `short` | `writeShort(int)` | `readShort()` / `readUnsignedShort()` | 2 bytes |
+| `char` | `writeChar(int)` | `readChar()` | 2 bytes (*UTF-16 code unit*) |
+| `int` | `writeInt(int)` | `readInt()` | 4 bytes |
+| `float` | `writeFloat(float)` | `readFloat()` | 4 bytes |
+| `long` | `writeLong(long)` | `readLong()` | 8 bytes |
+| `double` | `writeDouble(double)` | `readDouble()` | 8 bytes |
+| Raw bytes | `write(int)` / `write(byte[])` | `read()` / `read(byte[])` / `readFully(byte[])` | 1 byte or `b.length` bytes |
+| String (UTF) | `writeUTF(String)` | `readUTF()` | 2-byte length header + *modified UTF-8* bytes |
+| Text line | `writeBytes(String)` / `writeChars(String)` | `readLine()` | Variable (*ISO-8859-1 only; not UTF-8 safe*) |
+
+<CollapsibleElement summary="RandomAccessFile example">
+```java
+import java.io.IOException;
+import java.io.RandomAccessFile;
+
+public class StudentDatabaseRAF {
+    // Fixed layout: int id (4B) + double grade (8B) + boolean passed (1B) = 13 bytes
+    private static final int RECORD_SIZE = 4 + 8 + 1;
+
+    public static void main(String[] args) {
+        try (RandomAccessFile raf = new RandomAccessFile("students.bin", "rw")) {
+            // Wipe previous contents so this demo starts fresh
+            raf.setLength(0);
+
+            // 1. Write 3 records sequentially
+            appendRecord(raf, 101, 9.50, true);
+            appendRecord(raf, 102, 4.25, false);
+            appendRecord(raf, 103, 8.75, true);
+
+            System.out.println("Total bytes:   " + raf.length());               // 39
+            System.out.println("Total records: " + raf.length() / RECORD_SIZE); // 3
+
+            // 2. Direct update: jump straight to record #1 (ID 102)
+            // Skip its 4-byte ID to overwrite ONLY its grade (8B) and passed flag (1B)
+            long record1Offset = 1L * RECORD_SIZE;
+            raf.seek(record1Offset + 4);
+            raf.writeDouble(6.50);
+            raf.writeBoolean(true);
+
+            // 3. Read a single record directly by index without scanning earlier ones
+            System.out.println("\nDirect lookup of record #1:");
+            readAndPrintRecord(raf, 1);
+
+            // 4. Scan all records safely using getFilePointer() < length()
+            System.out.println("\nAll records:");
+            raf.seek(0);
+            while (raf.getFilePointer() < raf.length()) {
+                int id = raf.readInt();
+                double grade = raf.readDouble();
+                boolean passed = raf.readBoolean();
+                System.out.printf("ID: %d | Grade: %.2f | Passed: %b%n", id, grade, passed);
+            }
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void appendRecord(RandomAccessFile raf, int id, double grade, boolean passed)
+            throws IOException {
+        raf.seek(raf.length()); // Always jump to the end before appending
+        raf.writeInt(id);
+        raf.writeDouble(grade);
+        raf.writeBoolean(passed);
+    }
+
+    private static void readAndPrintRecord(RandomAccessFile raf, int index) throws IOException {
+        raf.seek((long) index * RECORD_SIZE);
+        int id = raf.readInt();
+        double grade = raf.readDouble();
+        boolean passed = raf.readBoolean();
+        System.out.printf("ID: %d | Grade: %.2f | Passed: %b%n", id, grade, passed);
+    }
+}
+```
+</CollapsibleElement>
